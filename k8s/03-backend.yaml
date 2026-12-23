@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: devops
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      # attend que MySQL réponde avant de démarrer Spring Boot
+      initContainers:
+        - name: wait-for-mysql
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z mysql-service 3306; do echo 'attente MySQL...'; sleep 3; done"]
+      containers:
+        - name: backend
+          image: cyrinebk/cyrineboukhit-4actuariat-gestionprojets-backend:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: spring-config
+            - secretRef:
+                name: spring-secret
+          # Démarrage lent de Spring Boot : jusqu'à 5 min (30 x 10 s) avant d'abandonner.
+          # Tant que cette sonde n'a pas réussi, la liveness n'est pas vérifiée.
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 10
+            failureThreshold: 30
+          # Ready = Spring répond : le Service peut lui envoyer du trafic
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8080
+            periodSeconds: 10
+          # Si l'application ne répond plus après le démarrage, Kubernetes la redémarre
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8080
+            periodSeconds: 20
+            failureThreshold: 3
+          resources:
+            requests:
+              memory: "384Mi"
+              cpu: "250m"
+            limits:
+              memory: "768Mi"
+---
+# NodePort : le backend est aussi joignable directement (test GET /entreprise/all)
+# Le nom "backend" est celui utilisé par nginx dans le frontend (proxy_pass http://backend:8080)
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: devops
+spec:
+  type: NodePort
+  selector:
+    app: backend
+  ports:
+    - port: 8080
+      targetPort: 8080
+      nodePort: 30081

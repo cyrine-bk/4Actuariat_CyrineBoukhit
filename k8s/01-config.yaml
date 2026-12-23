@@ -1,0 +1,23 @@
+# Configuration non sensible du backend
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spring-config
+  namespace: devops
+data:
+  SPRING_DATASOURCE_URL: jdbc:mysql://mysql-service:3306/springdb
+---
+# Identifiants (encodés en base64) : utilisés par MySQL ET par le backend
+# echo -n 'spring' | base64     -> c3ByaW5n
+# echo -n 'spring123' | base64  -> c3ByaW5nMTIz
+# echo -n 'root123' | base64    -> cm9vdDEyMw==
+apiVersion: v1
+kind: Secret
+metadata:
+  name: spring-secret
+  namespace: devops
+type: Opaque
+data:
+  SPRING_DATASOURCE_USERNAME: c3ByaW5n
+  SPRING_DATASOURCE_PASSWORD: c3ByaW5nMTIz
+  MYSQL_ROOT_PASSWORD: cm9vdDEyMw==
