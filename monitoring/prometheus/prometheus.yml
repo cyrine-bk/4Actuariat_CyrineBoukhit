@@ -1,0 +1,35 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['localhost:9093']
+
+rule_files:
+  - /etc/prometheus/alert.rules.yml
+
+scrape_configs:
+  # Prometheus lui-même
+  - job_name: prometheus
+    static_configs:
+      - targets: ['localhost:9090']
+
+  # Tier 1 : la VM (CPU, RAM, disque)
+  - job_name: node
+    static_configs:
+      - targets: ['localhost:9100']
+
+  # Tier 2 : Jenkins (plugin "Prometheus metrics")
+  - job_name: jenkins
+    metrics_path: /prometheus/
+    static_configs:
+      - targets: ['localhost:8080']
+
+  # Tier 3 : l'application Spring Boot déployée dans Kubernetes
+  # (NodePort 30081 du service backend ; vérifier l'IP avec : minikube ip)
+  - job_name: spring-boot
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['192.168.49.2:30081']

@@ -1,0 +1,55 @@
+groups:
+  - name: vm
+    rules:
+      - alert: CpuEleve
+        expr: 100 - (avg(rate(node_cpu_seconds_total{mode="idle"}[1m])) * 100) > 80
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "CPU de la VM > 80% depuis 2 minutes"
+          description: "Utilisation CPU : {{ $value | printf \"%.0f\" }}%"
+
+      - alert: MemoireFaible
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes * 100 < 10
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Moins de 10% de RAM disponible sur la VM"
+
+  - name: jenkins
+    rules:
+      - alert: JenkinsDown
+        expr: up{job="jenkins"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Jenkins ne répond plus"
+
+      - alert: JenkinsSansExecuteurLibre
+        expr: default_jenkins_executors_available == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Aucun exécuteur Jenkins disponible depuis 5 minutes"
+
+  - name: spring-boot
+    rules:
+      - alert: BackendDown
+        expr: up{job="spring-boot"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Le backend Spring Boot ne répond plus"
+
+      - alert: TauxErreurs5xx
+        expr: sum(rate(http_server_requests_seconds_count{job="spring-boot", status=~"5.."}[5m])) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Le backend renvoie des erreurs 5xx"

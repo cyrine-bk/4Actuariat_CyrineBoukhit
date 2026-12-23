@@ -1,0 +1,11 @@
+# Les alertes sont regroupées puis envoyées au récepteur "equipe-devops".
+# Pour recevoir un email, compléter la partie email_configs (voir bonus).
+route:
+  receiver: equipe-devops
+  group_by: ['alertname']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 1h
+
+receivers:
+  - name: equipe-devops
