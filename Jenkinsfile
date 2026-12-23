@@ -99,7 +99,7 @@ pipeline {
                             sed -e "s|-backend:latest|-backend:${TAG}|" \
                                 -e "s|-frontend:latest|-frontend:${TAG}|" "$f" | kubectl apply -f -
                         done
-                        kubectl -n devops rollout status deployment/backend --timeout=300s
+                        kubectl -n devops rollout status deployment/backend --timeout=600s
                         kubectl -n devops rollout status deployment/frontend --timeout=120s
                         kubectl -n devops get pods,svc
                     '''
