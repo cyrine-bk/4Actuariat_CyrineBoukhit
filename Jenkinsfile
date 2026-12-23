@@ -85,7 +85,7 @@ pipeline {
                             -v $HOME/.cache/trivy:/cache \
                             -v "$WORKSPACE":/out \
                             aquasec/trivy:latest image --cache-dir /cache \
-                            --scanners vuln --severity HIGH,CRITICAL --no-progress \
+                            --timeout 15m --scanners vuln --severity HIGH,CRITICAL --no-progress \
                             --exit-code 0 --format table -o /out/trivy-$name.txt $img
                         echo "===== $img ====="
                         cat trivy-$name.txt
