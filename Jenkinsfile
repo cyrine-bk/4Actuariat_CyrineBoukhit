@@ -69,6 +69,36 @@ pipeline {
             }
         }
 
+        stage('Trivy Scan') {
+            steps {
+                // Trivy lancé dans un conteneur : analyse les vulnérabilités (CVE) des images
+                // construites, AVANT de les publier sur Docker Hub.
+                // --exit-code 0 : le rapport est produit mais ne bloque pas le pipeline
+                // (en production on mettrait --exit-code 1 pour bloquer sur CRITICAL).
+                sh '''
+                    mkdir -p $HOME/.cache/trivy
+                    for img in $IMAGE_BACK:$TAG $IMAGE_FRONT:$TAG; do
+                        name=$(echo $img | sed 's|.*/||; s|:.*||')
+                        docker run --rm \
+                            --user $(id -u):$(id -g) --group-add $(stat -c %g /var/run/docker.sock) \
+                            -v /var/run/docker.sock:/var/run/docker.sock \
+                            -v $HOME/.cache/trivy:/cache \
+                            -v "$WORKSPACE":/out \
+                            aquasec/trivy:latest image --cache-dir /cache \
+                            --scanners vuln --severity HIGH,CRITICAL --no-progress \
+                            --exit-code 0 --format table -o /out/trivy-$name.txt $img
+                        echo "===== $img ====="
+                        cat trivy-$name.txt
+                    done
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'trivy-*.txt', allowEmptyArchive: true
+                }
+            }
+        }
+
         stage('Docker Push') {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'dockerhub',
