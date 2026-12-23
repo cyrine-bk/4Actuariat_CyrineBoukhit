@@ -10,6 +10,8 @@ pipeline {
 
     options {
         buildDiscarder(logRotator(numToKeepStr: '10'))
+        // le checkout est fait dans l'étape 'Checkout' : on évite le checkout automatique en double
+        skipDefaultCheckout()
     }
 
     stages {
@@ -85,11 +87,30 @@ pipeline {
                 }
             }
         }
+
+        stage('Deploy Kubernetes') {
+            steps {
+                // kubeconfig de Minikube stocké dans un credential Jenkins (Secret file)
+                withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
+                    // on déploie le tag exact de ce build (et non 'latest') :
+                    // chaque version est traçable et on peut revenir en arrière (rollout undo)
+                    sh '''
+                        for f in k8s/*.yaml; do
+                            sed -e "s|-backend:latest|-backend:${TAG}|" \
+                                -e "s|-frontend:latest|-frontend:${TAG}|" "$f" | kubectl apply -f -
+                        done
+                        kubectl -n devops rollout status deployment/backend --timeout=300s
+                        kubectl -n devops rollout status deployment/frontend --timeout=120s
+                        kubectl -n devops get pods,svc
+                    '''
+                }
+            }
+        }
     }
 
     post {
         success {
-            echo "Pipeline OK : images $IMAGE_BACK:$TAG et $IMAGE_FRONT:$TAG poussées sur Docker Hub"
+            echo "Pipeline OK : version $TAG déployée sur Kubernetes (images $IMAGE_BACK:$TAG et $IMAGE_FRONT:$TAG)"
         }
         failure {
             echo 'Le pipeline a échoué, voir les logs de l etape en rouge'
