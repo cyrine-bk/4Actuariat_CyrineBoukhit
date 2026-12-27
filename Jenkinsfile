@@ -105,10 +105,10 @@ pipeline {
                                                   usernameVariable: 'DH_USER',
                                                   passwordVariable: 'DH_PASS')]) {
                     sh 'echo "$DH_PASS" | docker login -u "$DH_USER" --password-stdin'
-                    sh 'docker push $IMAGE_BACK:$TAG'
-                    sh 'docker push $IMAGE_BACK:latest'
-                    sh 'docker push $IMAGE_FRONT:$TAG'
-                    sh 'docker push $IMAGE_FRONT:latest'
+                    retry(3) { sh 'docker push $IMAGE_BACK:$TAG' }
+                    retry(3) { sh 'docker push $IMAGE_BACK:latest' }
+                    retry(3) { sh 'docker push $IMAGE_FRONT:$TAG' }
+                    retry(3) { sh 'docker push $IMAGE_FRONT:latest' }
                 }
             }
             post {
